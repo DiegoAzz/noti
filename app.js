@@ -1420,18 +1420,45 @@ function initTopicsSelector() {
     return;
   }
 
-  // Si ya tiene más de 5 opciones (está poblado con las 60 lecciones), no duplicar
+  // Si ya tiene más de 5 opciones (está poblado con las lecciones), no duplicar a menos que se fuerce
   if (select.options.length > 5 && select.dataset.populated === "true") return;
   select.dataset.populated = "true";
 
+  // Cargar temas personalizados creados por el usuario desde localStorage
+  try {
+    const userTopics = JSON.parse(localStorage.getItem("rochi_user_custom_topics") || "[]");
+    if (userTopics && userTopics.length > 0) {
+      userTopics.forEach(ut => {
+        if (!topics.some(t => t.id === ut.id)) {
+          topics.unshift(ut);
+        }
+      });
+    }
+  } catch (e) {}
+
+  select.innerHTML = '<option value="" disabled selected>👉 Selecciona un tema de la lista...</option>';
+
+  const userCustomTopics = topics.filter(t => t.id && String(t.id).startsWith("custom_"));
+  const defaultTopics = topics.filter(t => !t.id || !String(t.id).startsWith("custom_"));
+
+  if (userCustomTopics.length > 0) {
+    const customGroup = document.createElement("optgroup");
+    customGroup.label = "⭐ Mis Temas Creados";
+    userCustomTopics.forEach(t => {
+      const opt = document.createElement("option");
+      opt.value = t.id;
+      opt.textContent = `⭐ ${t.name} (${t.subject || 'Personalizado'})`;
+      customGroup.appendChild(opt);
+    });
+    select.appendChild(customGroup);
+  }
+
   const groups = {};
-  topics.forEach(t => {
+  defaultTopics.forEach(t => {
     const cat = t.category || "General";
     if (!groups[cat]) groups[cat] = [];
     groups[cat].push(t);
   });
-
-  select.innerHTML = '<option value="" disabled selected>👉 Selecciona un tema de la lista...</option>';
 
   for (const [catName, catTopics] of Object.entries(groups)) {
     const optgroup = document.createElement("optgroup");
@@ -1479,6 +1506,103 @@ function initTopicsSelector() {
         select.value = rand.id;
         loadTopicLesson(rand.id);
       }
+    });
+  }
+
+  // Creador de Temas Nuevos Personalizados
+  const btnCreateTopic = document.getElementById("btnCreateCustomTopic");
+  const modalNewTopic = document.getElementById("newTopicModal");
+  const btnCloseModal = document.getElementById("btnCloseNewTopicModal");
+  const btnSaveTopic = document.getElementById("btnSaveNewTopic");
+  const inputTitle = document.getElementById("newTopicTitleInput");
+  const selectSubject = document.getElementById("newTopicSubjectSelect");
+
+  if (btnCreateTopic && !btnCreateTopic.dataset.bound) {
+    btnCreateTopic.dataset.bound = "true";
+    btnCreateTopic.addEventListener("click", () => {
+      if (modalNewTopic) {
+        modalNewTopic.style.display = (modalNewTopic.style.display === "none" || !modalNewTopic.style.display) ? "block" : "none";
+        if (inputTitle && modalNewTopic.style.display === "block") inputTitle.focus();
+      }
+    });
+  }
+
+  if (btnCloseModal && !btnCloseModal.dataset.bound) {
+    btnCloseModal.dataset.bound = "true";
+    btnCloseModal.addEventListener("click", () => {
+      if (modalNewTopic) modalNewTopic.style.display = "none";
+    });
+  }
+
+  if (btnSaveTopic && !btnSaveTopic.dataset.bound) {
+    btnSaveTopic.dataset.bound = "true";
+    btnSaveTopic.addEventListener("click", () => {
+      const title = inputTitle ? inputTitle.value.trim() : "";
+      if (!title) {
+        alert("Por favor escribe el título del tema.");
+        return;
+      }
+      const subjectKey = selectSubject ? selectSubject.value : "matematicas";
+      const subjectNames = {
+        matematicas: "Matemáticas",
+        lengua: "Lengua",
+        ciencias: "Ciencias Naturales",
+        sociales: "Ciencias Sociales",
+        ingles: "Inglés",
+        filosofia: "Filosofía"
+      };
+      const subjectName = subjectNames[subjectKey] || "Matemáticas";
+      const newId = `custom_${Date.now()}`;
+
+      const newTopic = {
+        id: newId,
+        name: title,
+        subject: subjectName,
+        category: subjectName,
+        summary: `Clase didáctica sobre ${title}`,
+        steps: [
+          {
+            speech: `¡Hola a todos! Bienvenidos a una nueva clase de La Profe Rochi. Hoy aprenderemos todo sobre ${title.toLowerCase()}. ¡Presta mucha atención!`,
+            action: "write",
+            text: title.toUpperCase(),
+            target: "title",
+            camera: "teacher"
+          },
+          {
+            speech: `Aquí tienes la explicación clave: escribe aquí los puntos principales o el primer ejemplo práctico de ${title.toLowerCase()}.`,
+            action: "write",
+            text: `1. ${title.toUpperCase()}`,
+            target: "example1",
+            camera: "board"
+          },
+          {
+            speech: `¿Te quedó claro este tema? Déjamela en los comentarios, comparte este video con tus compañeros y sígueme para más clases.`,
+            action: "highlight",
+            text: "¿PREGUNTAS? ¡COMENTA!",
+            target: "result",
+            camera: "board"
+          }
+        ]
+      };
+
+      if (window.RAE_TOPICS) {
+        window.RAE_TOPICS.unshift(newTopic);
+      }
+
+      try {
+        const saved = JSON.parse(localStorage.getItem("rochi_user_custom_topics") || "[]");
+        saved.unshift(newTopic);
+        localStorage.setItem("rochi_user_custom_topics", JSON.stringify(saved));
+      } catch (e) {}
+
+      select.dataset.populated = "false";
+      initTopicsSelector();
+      select.value = newId;
+      loadTopicLesson(newId);
+
+      if (modalNewTopic) modalNewTopic.style.display = "none";
+      if (inputTitle) inputTitle.value = "";
+      updateStatus(`✨ ¡Tema "${title}" creado y cargado con éxito! Puedes editar los pasos directamente en pantalla.`);
     });
   }
 

@@ -1867,7 +1867,20 @@ function exportCurrentScriptWithTags() {
   return lines.join("\n");
 }
 
-function updateYoutubeCopy(topic) {
+let _currentCopyVariant = 0;
+
+function getSpecificHashtag(category, title) {
+  const cat = (category || "").toLowerCase();
+  const t = (title || "").toLowerCase();
+  if (t.includes("tilde") || t.includes("aguda") || t.includes("grave") || t.includes("esdrujula") || t.includes("ortograf") || t.includes("porqué") || t.includes("haya") || t.includes("palabra") || cat.includes("lengua") || cat.includes("rae")) return "Ortografia";
+  if (t.includes("capicua") || t.includes("numero") || t.includes("número") || t.includes("fraccion") || t.includes("multiplic") || t.includes("triang") || t.includes("ecuacion") || cat.includes("mate")) return "Matematicas";
+  if (t.includes("celula") || t.includes("célula") || t.includes("animal") || t.includes("planta") || t.includes("ecosistema") || cat.includes("ciencia")) return "Ciencias";
+  if (t.includes("colombia") || t.includes("mapa") || t.includes("historia") || cat.includes("social")) return "Cultura";
+  if (cat.includes("ingles") || cat.includes("inglés")) return "AprendeIngles";
+  return "Educacion";
+}
+
+function updateYoutubeCopy(topic, forceNextVariant = false) {
   const ytTitleInput = document.getElementById("ytCopyTitle");
   const ytDescInput = document.getElementById("ytCopyDesc");
   const ytTagsInput = document.getElementById("ytCopyTags");
@@ -1875,58 +1888,61 @@ function updateYoutubeCopy(topic) {
 
   const currentTopic = topic || (window.RAE_TOPICS || []).find(t => t.id === state.currentTopicId) || null;
   const titleText = currentTopic ? currentTopic.name : getLessonTitle();
-  const summaryText = currentTopic ? (currentTopic.summary || "") : "Explicación interactiva en pizarra con La Profe Rochi.";
+  const summaryText = currentTopic ? (currentTopic.summary || "") : "";
   const categoryText = currentTopic ? (currentTopic.category || "Educación") : "Educación";
 
-  // 1. Título Viral optimizado para YouTube / Shorts / Reels / TikTok
-  const cleanTitle = titleText.replace(/^¿/, "").replace(/\?$/, "").trim();
-  const viralTitle = `🔥 ${titleText} ¡Aprende la regla en 1 minuto! | La Profe Rochi 🎓 #Shorts`;
+  const cleanTitle = titleText.replace(/^[¿¡]/, "").replace(/[?!]$/, "").trim();
+  const hashtagSubject = getSpecificHashtag(categoryText, titleText);
 
-  // 2. Extraer puntos clave de la pizarra
-  const keyPoints = [];
-  if (state.steps && state.steps.length > 0) {
-    state.steps.forEach(s => {
-      if (s.text && s.text.trim().length > 0 && s.target !== "title") {
-        keyPoints.push(`✍️ En la pizarra: "${s.text.trim()}"`);
-      }
-    });
+  // Determinar variante única para evitar descripciones repetitivas tipo plantilla
+  if (forceNextVariant) {
+    _currentCopyVariant = (_currentCopyVariant + 1) % 6;
+  } else {
+    let hash = 0;
+    for (let i = 0; i < cleanTitle.length; i++) hash = (hash * 33 + cleanTitle.charCodeAt(i)) & 0xff;
+    _currentCopyVariant = hash % 6;
   }
-  const keyPointsStr = keyPoints.length > 0 
-    ? keyPoints.join("\n") 
-    : `✍️ Regla explicada paso a paso en la pizarra interactiva.`;
 
-  // 3. Generar Etiquetas dinámicas separadas por coma
+  // 6 variantes cortas, humanas, concisas y completamente diferentes
+  const variants = [
+    {
+      title: `¿Cómo se usa "${cleanTitle}"? 🤔 #Shorts`,
+      desc: `¿Dudas con ${cleanTitle.toLowerCase()}? Aquí te lo explico fácil en la pizarra interactiva.\n\n${summaryText ? '💡 ' + summaryText + '\n\n' : ''}¿Te quedó claro o tienes alguna pregunta? ¡Comenta abajo! 👇\n#LaProfeRochi #${hashtagSubject} #Shorts`
+    },
+    {
+      title: `Truco rápido para dominar ${cleanTitle} ✨ #Shorts`,
+      desc: `Aprende la clave de ${cleanTitle.toLowerCase()} sin complicarte.\n\n${summaryText ? '📌 Clave: ' + summaryText + '\n\n' : ''}Guarda este video para tu próxima tarea o examen.\n#LaProfeRochi #${hashtagSubject}`
+    },
+    {
+      title: `El error más común con ${cleanTitle} 😱 #Shorts`,
+      desc: `Muchísima gente se equivoca con ${cleanTitle.toLowerCase()}. ¿Tú ya sabías cómo se hace?\n\n${summaryText ? '🔍 ' + summaryText + '\n\n' : ''}Déjame tu opinión en los comentarios.\n#LaProfeRochi #${hashtagSubject} #Aprende`
+    },
+    {
+      title: `${cleanTitle}: lección visual en 30 segundos ⚡ #Shorts`,
+      desc: `Repaso rápido de ${cleanTitle.toLowerCase()} paso a paso en la pizarra.\n\n${summaryText ? '👉 ' + summaryText + '\n\n' : ''}¿Qué otro tema te gustaría que explique? Te leo abajo.\n#LaProfeRochi #${hashtagSubject}`
+    },
+    {
+      title: `Piénsalo bien: ¿dominas ${cleanTitle}? 🧠 #Shorts`,
+      desc: `Presta atención a la lección de hoy sobre ${cleanTitle.toLowerCase()}.\n\n${summaryText ? '✍️ ' + summaryText + '\n\n' : ''}Comenta si te sirvió esta explicación 👇\n#LaProfeRochi #${hashtagSubject} #Educativo`
+    },
+    {
+      title: `¿Sabías esto sobre ${cleanTitle}? 💡 #Shorts`,
+      desc: `Mira este dato clave sobre ${cleanTitle.toLowerCase()} explicado con La Profe Rochi.\n\n${summaryText ? '🎯 ' + summaryText + '\n\n' : ''}Comparte este video con un amigo que lo necesite.\n#LaProfeRochi #${hashtagSubject}`
+    }
+  ];
+
+  const chosen = variants[_currentCopyVariant] || variants[0];
   const tagsString = generateTopicTags(currentTopic, state.steps);
 
-  // 4. Descripción completa profesional para YouTube
-  const viralDescription = `¿Tienes dudas con "${cleanTitle}"? ¡En esta clase rápida de 1 minuto, La Profe Rochi te lo explica de forma súper sencilla y entretenida en la pizarra animada!
-
-📚 REGLA RÁPIDA:
-${summaryText}
-
-🎯 PUNTOS CLAVE VISTOS EN LA PIZARRA:
-${keyPointsStr}
-
-🔔 ¡Suscríbete al canal de La Profe Rochi para no perderte ninguna lección de ortografía, matemáticas, ciencias y curiosidades!
-💬 Déjame en los comentarios: ¿qué otro tema te gustaría que explique en la pizarra?
-👍 Dale like y comparte con alguien a quien le sirva este video.
-
-----------------------------------------
-📌 Asignatura: ${categoryText}
-#LaProfeRochi #Educacion #AprendeEnTikTok #Shorts #Reels #WhiteboardAnimation #ProfePizarra #ClasesOnline #RAE
-
-----------------------------------------
-🏷️ ETIQUETAS / TAGS (Copia y pega en YouTube / TikTok):
-${tagsString}`;
-
-  ytTitleInput.value = viralTitle;
-  ytDescInput.value = viralDescription;
+  ytTitleInput.value = chosen.title;
+  ytDescInput.value = chosen.desc;
   if (ytTagsInput) {
     ytTagsInput.value = tagsString;
   }
 }
 
 function setupYoutubeCopyButtons() {
+  const btnNextVariant = document.getElementById("btnNextVariantCopy");
   const btnCopyAll = document.getElementById("btnCopyAllYoutube");
   const btnCopyTitle = document.getElementById("btnCopyYtTitle");
   const btnCopyDesc = document.getElementById("btnCopyYtDesc");
@@ -1936,6 +1952,14 @@ function setupYoutubeCopyButtons() {
   const ytTitleInput = document.getElementById("ytCopyTitle");
   const ytDescInput = document.getElementById("ytCopyDesc");
   const ytTagsInput = document.getElementById("ytCopyTags");
+
+  if (btnNextVariant && !btnNextVariant.dataset.bound) {
+    btnNextVariant.dataset.bound = "true";
+    btnNextVariant.addEventListener("click", () => {
+      updateYoutubeCopy(null, true);
+      updateStatus("🎲 ¡Nueva variante corta y diferente generada!");
+    });
+  }
 
   const copyText = (text, msg) => {
     if (navigator.clipboard && navigator.clipboard.writeText) {

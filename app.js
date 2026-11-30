@@ -515,6 +515,7 @@ function setup3DCharacter(model) {
 window.addEventListener("DOMContentLoaded", () => {
   try { initTopicsSelector(); } catch (e) { console.error("Error al iniciar temas:", e); }
   try { initChallengesModule(); } catch (e) { console.error("Error al iniciar retos:", e); }
+  try { initModuleFilters(); } catch (e) { console.error("Error al iniciar filtros de módulos:", e); }
   try { setupEventListeners(); } catch (e) { console.error("Error al iniciar listeners:", e); }
   try { loadTemplate("capicua"); } catch (e) { console.error("Error al cargar plantilla:", e); }
   try { initAudio(); } catch (e) { console.error("Error al iniciar audio:", e); }
@@ -522,6 +523,110 @@ window.addEventListener("DOMContentLoaded", () => {
   try { resizeCanvas(); } catch (e) { console.error("Error al redimensionar canvas:", e); }
   requestAnimationFrame(renderLoop);
 });
+
+function initModuleFilters() {
+  const btnQuickDemo = document.getElementById("btnQuickDemoMode");
+  const btnToggleFilters = document.getElementById("btnToggleModuleFilters");
+  const filtersDropdown = document.getElementById("moduleFiltersDropdown");
+
+  const chkCreate = document.getElementById("chkShowCreateTopic");
+  const chkPreset = document.getElementById("chkShowPresetTopics");
+  const chkChallenges = document.getElementById("chkShowChallenges");
+  const chkYoutube = document.getElementById("chkShowYoutubeCopy");
+  const chkSettings = document.getElementById("chkShowSettingsTab");
+
+  const tabChallengesDesktop = document.getElementById("tabChallengesDesktop");
+  const tabSettingsDesktop = document.getElementById("tabSettingsDesktop");
+  const tabBtnChallengesMobile = document.getElementById("tabBtnChallenges");
+  const tabBtnSettingsMobile = document.getElementById("tabBtnSettings");
+  const boxPreset = document.getElementById("modulePresetTopicsBox");
+  const boxCreate = document.getElementById("moduleCreateTopicBox");
+  const secYoutube = document.getElementById("moduleYoutubeCopySection");
+  const modalNewTopic = document.getElementById("newTopicModal");
+
+  let isDemoActive = false;
+
+  const applyVisibility = () => {
+    if (boxCreate && chkCreate) boxCreate.style.display = chkCreate.checked ? "block" : "none";
+    if (boxPreset && chkPreset) boxPreset.style.display = chkPreset.checked ? "block" : "none";
+    if (tabChallengesDesktop && chkChallenges) tabChallengesDesktop.style.display = chkChallenges.checked ? "" : "none";
+    if (tabBtnChallengesMobile && chkChallenges) tabBtnChallengesMobile.style.display = chkChallenges.checked ? "" : "none";
+    if (secYoutube && chkYoutube) secYoutube.style.display = chkYoutube.checked ? "block" : "none";
+    if (tabSettingsDesktop && chkSettings) tabSettingsDesktop.style.display = chkSettings.checked ? "" : "none";
+    if (tabBtnSettingsMobile && chkSettings) tabBtnSettingsMobile.style.display = chkSettings.checked ? "" : "none";
+
+    try {
+      localStorage.setItem("rochi_module_visibility", JSON.stringify({
+        create: chkCreate ? chkCreate.checked : true,
+        preset: chkPreset ? chkPreset.checked : true,
+        challenges: chkChallenges ? chkChallenges.checked : true,
+        youtube: chkYoutube ? chkYoutube.checked : true,
+        settings: chkSettings ? chkSettings.checked : true,
+        isDemo: isDemoActive
+      }));
+    } catch (e) {}
+  };
+
+  try {
+    const saved = JSON.parse(localStorage.getItem("rochi_module_visibility") || "null");
+    if (saved) {
+      if (chkCreate && typeof saved.create === "boolean") chkCreate.checked = saved.create;
+      if (chkPreset && typeof saved.preset === "boolean") chkPreset.checked = saved.preset;
+      if (chkChallenges && typeof saved.challenges === "boolean") chkChallenges.checked = saved.challenges;
+      if (chkYoutube && typeof saved.youtube === "boolean") chkYoutube.checked = saved.youtube;
+      if (chkSettings && typeof saved.settings === "boolean") chkSettings.checked = saved.settings;
+      isDemoActive = !!saved.isDemo;
+      if (isDemoActive && btnQuickDemo) {
+        btnQuickDemo.textContent = "👁️ Restaurar Todos los Módulos";
+        btnQuickDemo.style.background = "#334155";
+      }
+      applyVisibility();
+    }
+  } catch (e) {}
+
+  [chkCreate, chkPreset, chkChallenges, chkYoutube, chkSettings].forEach(chk => {
+    if (chk) chk.addEventListener("change", applyVisibility);
+  });
+
+  if (btnToggleFilters && !btnToggleFilters.dataset.bound) {
+    btnToggleFilters.dataset.bound = "true";
+    btnToggleFilters.addEventListener("click", () => {
+      if (filtersDropdown) {
+        filtersDropdown.style.display = (filtersDropdown.style.display === "none" || !filtersDropdown.style.display) ? "block" : "none";
+      }
+    });
+  }
+
+  if (btnQuickDemo && !btnQuickDemo.dataset.bound) {
+    btnQuickDemo.dataset.bound = "true";
+    btnQuickDemo.addEventListener("click", () => {
+      isDemoActive = !isDemoActive;
+      if (isDemoActive) {
+        if (chkCreate) chkCreate.checked = true;
+        if (chkPreset) chkPreset.checked = false;
+        if (chkChallenges) chkChallenges.checked = false;
+        if (chkYoutube) chkYoutube.checked = false;
+        if (chkSettings) chkSettings.checked = false;
+        btnQuickDemo.textContent = "👁️ Restaurar Todos los Módulos";
+        btnQuickDemo.style.background = "#334155";
+        if (modalNewTopic) modalNewTopic.style.display = "block";
+        if (window.switchSidebarTab) window.switchSidebarTab("steps");
+        updateStatus("🎬 Modo En Vivo activo: pantalla limpia con Crear Tema y Pizarra.");
+      } else {
+        if (chkCreate) chkCreate.checked = true;
+        if (chkPreset) chkPreset.checked = true;
+        if (chkChallenges) chkChallenges.checked = true;
+        if (chkYoutube) chkYoutube.checked = true;
+        if (chkSettings) chkSettings.checked = true;
+        btnQuickDemo.textContent = "🎬 Modo En Vivo: Solo Crear Tema";
+        btnQuickDemo.style.background = "linear-gradient(135deg, #059669, #10b981)";
+        updateStatus("👁️ Todos los módulos habilitados nuevamente.");
+      }
+      applyVisibility();
+    });
+  }
+}
+window.initModuleFilters = initModuleFilters;
 
 function setupEventListeners() {
   const bindClick = (id, fn) => {

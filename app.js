@@ -2488,7 +2488,7 @@ async function generateAndPlay() {
     window.setMobileTab("preview");
   }
   btnPlayPreview.disabled = true;
-  updateStatus("🎙️ Sintetizando voz con Inteligencia Artificial...");
+  updateStatus("🎙️ Sincronizando narración docente con la pizarra...");
 
   try {
     await synthesizeLessonAudio();
